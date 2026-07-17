@@ -141,7 +141,7 @@
     .black { background: #111; }
 
     .controls {
-      margin-top: 16px;
+      margin: 0 0 16px;
       display: grid;
       grid-template-columns: repeat(3, 44px);
       grid-template-rows: repeat(2, 40px);
@@ -151,14 +151,51 @@
 
     .controls button {
       padding: 0;
-      font-size: 1.1rem;
       background: #465466;
+      display: grid;
+      place-items: center;
     }
 
-    .controls [data-direction="up"] { grid-column: 2; }
-    .controls [data-direction="left"] { grid-column: 1; grid-row: 2; }
-    .controls [data-direction="down"] { grid-column: 2; grid-row: 2; }
-    .controls [data-direction="right"] { grid-column: 3; grid-row: 2; }
+    .controls button::before {
+      content: "";
+      width: 0;
+      height: 0;
+      border-left: 8px solid transparent;
+      border-right: 8px solid transparent;
+      border-bottom: 12px solid white;
+      transform-origin: center;
+    }
+
+    .controls [data-direction="up"] {
+      grid-column: 2;
+    }
+
+    .controls [data-direction="left"] {
+      grid-column: 1;
+      grid-row: 2;
+    }
+
+    .controls [data-direction="left"]::before {
+      transform: rotate(-90deg);
+    }
+
+    .controls [data-direction="down"] {
+      grid-column: 2;
+      grid-row: 2;
+    }
+
+    .controls [data-direction="down"]::before {
+      transform: rotate(180deg);
+    }
+
+    .controls [data-direction="right"] {
+      grid-column: 3;
+      grid-row: 2;
+    }
+
+    .controls [data-direction="right"]::before {
+      transform: rotate(90deg);
+    }
 
     @media (max-width: 760px) {
       .game-layout { grid-template-columns: 1fr; }
@@ -192,15 +229,11 @@
       </div>
 
       <aside>
-        <div class="stats" aria-live="polite">
-          <h2>Game stats</h2>
-          <dl class="stat-grid">
-            <dt>Score</dt><dd id="score">0</dd>
-            <dt>Previous action</dt><dd id="previousAction">None</dd>
-            <dt>Actions taken</dt><dd id="actionsTaken">0</dd>
-            <dt>Actions remaining</dt><dd id="actionsRemaining">25</dd>
-            <dt>Seconds remaining</dt><dd id="timeRemaining">240</dd>
-          </dl>
+        <div class="controls" aria-label="On-screen arrow controls">
+          <button type="button" data-direction="up" aria-label="Up"></button>
+          <button type="button" data-direction="left" aria-label="Left"></button>
+          <button type="button" data-direction="down" aria-label="Down"></button>
+          <button type="button" data-direction="right" aria-label="Right"></button>
         </div>
 
         <div class="rules">
@@ -217,11 +250,15 @@
           <span><i class="square black"></i>Exit</span>
         </div>
 
-        <div class="controls" aria-label="On-screen arrow controls">
-          <button type="button" data-direction="up" aria-label="Up">▲</button>
-          <button type="button" data-direction="left" aria-label="Left">◀</button>
-          <button type="button" data-direction="down" aria-label="Down">▼</button>
-          <button type="button" data-direction="right" aria-label="Right">▶</button>
+        <div class="stats" aria-live="polite" style="margin-top: 16px;">
+          <h2>Game stats</h2>
+          <dl class="stat-grid">
+            <dt>Previous action</dt><dd id="previousAction">None</dd>
+            <dt>Actions taken</dt><dd id="actionsTaken">0</dd>
+            <dt>Actions remaining</dt><dd id="actionsRemaining">25</dd>
+            <dt>Seconds remaining</dt><dd id="timeRemaining">240</dd>
+            <dt>Score</dt><dd id="score">0</dd>
+          </dl>
         </div>
       </aside>
     </section>
@@ -499,8 +536,7 @@
       endTitle.textContent = title;
       endSummary.textContent =
         `Final score: ${state.score}. ` +
-        `Actions used: ${state.actionsTaken}. ` +
-        `Outcome bonus: ${state.pointsAwarded}.`;
+        `Actions used: ${state.actionsTaken}. ` ;
       endOverlay.hidden = false;
       updateDisplay();
       draw();
