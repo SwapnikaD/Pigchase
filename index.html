@@ -1,0 +1,636 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Pigchase task</title>
+  <style>
+    :root {
+      font-family: Arial, Helvetica, sans-serif;
+      color: #1d2430;
+      background: #f4f6f8;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      padding: 24px;
+    }
+
+    .app {
+      width: min(980px, 100%);
+      background: white;
+      border: 1px solid #d8dde5;
+      border-radius: 14px;
+      box-shadow: 0 10px 30px rgba(20, 30, 45, 0.12);
+      padding: 22px;
+    }
+
+    h1 {
+      margin: 0 0 6px;
+      font-size: 1.45rem;
+    }
+
+    .subtitle {
+      margin: 0 0 18px;
+      color: #5d6775;
+    }
+
+    .game-layout {
+      display: grid;
+      grid-template-columns: minmax(320px, 450px) minmax(220px, 1fr);
+      gap: 24px;
+      align-items: start;
+    }
+
+    .board-wrap {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 1;
+      max-width: 450px;
+      margin-inline: auto;
+    }
+
+    canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      border: 2px solid #1b1b1b;
+      background: #fff;
+    }
+
+    .overlay {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      padding: 24px;
+      background: rgba(255, 255, 255, 0.91);
+      text-align: center;
+    }
+
+    .overlay[hidden] { display: none; }
+
+    .overlay-card {
+      max-width: 330px;
+    }
+
+    .overlay h2 { margin-top: 0; }
+
+    button {
+      border: 0;
+      border-radius: 8px;
+      padding: 10px 16px;
+      font: inherit;
+      font-weight: 700;
+      cursor: pointer;
+      background: #1f5fbf;
+      color: white;
+    }
+
+    button:hover { filter: brightness(0.95); }
+    button:focus-visible { outline: 3px solid #8db8ff; outline-offset: 2px; }
+
+    .stats {
+      border: 1px solid #d8dde5;
+      border-radius: 10px;
+      padding: 16px;
+      background: #fafbfc;
+    }
+
+    .stats h2 {
+      margin: 0 0 12px;
+      font-size: 1.05rem;
+    }
+
+    .stat-grid {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 9px 14px;
+      margin: 0;
+    }
+
+    .stat-grid dt { color: #566171; }
+    .stat-grid dd { margin: 0; font-weight: 700; text-align: right; }
+
+    .rules {
+      margin-top: 16px;
+      font-size: 0.92rem;
+      line-height: 1.45;
+    }
+
+    .rules p { margin: 7px 0; }
+
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 14px;
+      margin-top: 14px;
+      font-size: 0.85rem;
+    }
+
+    .legend span { display: inline-flex; align-items: center; gap: 6px; }
+    .square { width: 14px; height: 14px; border: 1px solid #333; display: inline-block; }
+    .blue { background: #2468d8; }
+    .yellow { background: #e5d62f; }
+    .pink { background: #f3a7b9; border-radius: 50%; }
+    .black { background: #111; }
+
+    .controls {
+      margin-top: 16px;
+      display: grid;
+      grid-template-columns: repeat(3, 44px);
+      grid-template-rows: repeat(2, 40px);
+      justify-content: center;
+      gap: 6px;
+    }
+
+    .controls button {
+      padding: 0;
+      font-size: 1.1rem;
+      background: #465466;
+    }
+
+    .controls [data-direction="up"] { grid-column: 2; }
+    .controls [data-direction="left"] { grid-column: 1; grid-row: 2; }
+    .controls [data-direction="down"] { grid-column: 2; grid-row: 2; }
+    .controls [data-direction="right"] { grid-column: 3; grid-row: 2; }
+
+    @media (max-width: 760px) {
+      .game-layout { grid-template-columns: 1fr; }
+      .app { padding: 16px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <h1>Pigchase task</h1>
+
+    <section class="game-layout">
+      <div class="board-wrap">
+        <canvas id="board" width="450" height="450" aria-label="Symbolic View game board"></canvas>
+
+        <div class="overlay" id="startOverlay">
+          <div class="overlay-card">
+            <p>Use the arrow keys. A key press turns your triangle toward that direction; press again to move.</p>
+            <p>Trap the pig with the AI or leave through a black exit.</p>
+            <button id="startButton" type="button">Start trial</button>
+          </div>
+        </div>
+
+        <div class="overlay" id="endOverlay" hidden>
+          <div class="overlay-card">
+            <h2 id="endTitle">Trial complete</h2>
+            <p id="endSummary"></p>
+            <button id="restartButton" type="button">Play again</button>
+          </div>
+        </div>
+      </div>
+
+      <aside>
+        <div class="stats" aria-live="polite">
+          <h2>Game stats</h2>
+          <dl class="stat-grid">
+            <dt>Score</dt><dd id="score">0</dd>
+            <dt>Previous action</dt><dd id="previousAction">None</dd>
+            <dt>Actions taken</dt><dd id="actionsTaken">0</dd>
+            <dt>Actions remaining</dt><dd id="actionsRemaining">25</dd>
+            <dt>Seconds remaining</dt><dd id="timeRemaining">240</dd>
+          </dl>
+        </div>
+
+        <div class="rules">
+          <p><strong>Action cost:</strong> every successful turn or move costs 1 point.</p>
+          <p><strong>Black exit:</strong> +5 points.</p>
+          <p><strong>Trap the pig:</strong> +25 points.</p>
+          <p>Blocked movement does not consume an action.</p>
+        </div>
+
+        <div class="legend" aria-label="Game legend">
+          <span><i class="square blue"></i>You</span>
+          <span><i class="square yellow"></i>AI</span>
+          <span><i class="square pink"></i>Pig</span>
+          <span><i class="square black"></i>Exit</span>
+        </div>
+
+        <div class="controls" aria-label="On-screen arrow controls">
+          <button type="button" data-direction="up" aria-label="Up">▲</button>
+          <button type="button" data-direction="left" aria-label="Left">◀</button>
+          <button type="button" data-direction="down" aria-label="Down">▼</button>
+          <button type="button" data-direction="right" aria-label="Right">▶</button>
+        </div>
+      </aside>
+    </section>
+  </main>
+
+  <script>
+    "use strict";
+
+    const BOARD_COLORS = [
+      "GGGGGGGGG",
+      "GRRRRRRRG",
+      "GRGGGGGRG",
+      "RRGRGRGRR",
+      "RBGGGGGBR",
+      "RRGRGRGRR",
+      "GRGGGGGRG",
+      "GRRRRRRRG",
+      "GGGGGGGGG"
+    ];
+
+    const CELL_SIZE = 50;
+    const MAX_ACTIONS = 25;
+    const TRIAL_SECONDS = 240;
+    const PIG_MOVE_CHANCE_PER_60HZ_FRAME = 1 / 50;
+
+    const DIRECTIONS = [
+      { name: "up", dx: 0, dy: 50 },
+      { name: "right", dx: 50, dy: 0 },
+      { name: "down", dx: 0, dy: -50 },
+      { name: "left", dx: -50, dy: 0 }
+    ];
+
+    const canvas = document.getElementById("board");
+    const ctx = canvas.getContext("2d");
+
+    const scoreElement = document.getElementById("score");
+    const previousActionElement = document.getElementById("previousAction");
+    const actionsTakenElement = document.getElementById("actionsTaken");
+    const actionsRemainingElement = document.getElementById("actionsRemaining");
+    const timeRemainingElement = document.getElementById("timeRemaining");
+    const startOverlay = document.getElementById("startOverlay");
+    const endOverlay = document.getElementById("endOverlay");
+    const endTitle = document.getElementById("endTitle");
+    const endSummary = document.getElementById("endSummary");
+
+    let state;
+    let animationId = null;
+    let previousFrameTime = null;
+
+    function createInitialState() {
+      return {
+        running: false,
+        finished: false,
+        score: 0,
+        actionsTaken: 0,
+        previousAction: "None",
+        secondsRemaining: TRIAL_SECONDS,
+        startedAt: null,
+        user: { x: 50, y: 100, direction: 2 },
+        pig: { x: 0, y: 0 },
+        ai: { x: -100, y: -100, direction: 0 },
+        methodOfScoring: null,
+        pointsAwarded: 0
+      };
+    }
+
+    function positionKey(position) {
+      return `${position.x},${position.y}`;
+    }
+
+    function samePosition(a, b) {
+      return a.x === b.x && a.y === b.y;
+    }
+
+    function isInnerPlayable(position) {
+      if (position.x < -100 || position.x > 100 || position.y < -100 || position.y > 100) {
+        return false;
+      }
+
+      const blockedCenterCorners =
+        Math.abs(position.x) === 50 && Math.abs(position.y) === 50;
+
+      return !blockedCenterCorners;
+    }
+
+    function isExit(position) {
+      return position.y === 0 && Math.abs(position.x) === 150;
+    }
+
+    function neighbor(position, directionIndex) {
+      const direction = DIRECTIONS[directionIndex];
+      return { x: position.x + direction.dx, y: position.y + direction.dy };
+    }
+
+    function validInnerNeighbors(position, occupied = []) {
+      return DIRECTIONS
+        .map((_, directionIndex) => neighbor(position, directionIndex))
+        .filter(isInnerPlayable)
+        .filter(candidate => !occupied.some(piece => samePosition(candidate, piece)));
+    }
+
+    function shuffled(values) {
+      const result = [...values];
+      for (let i = result.length - 1; i > 0; i -= 1) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [result[i], result[j]] = [result[j], result[i]];
+      }
+      return result;
+    }
+
+    function turnOneStep(piece, targetDirection) {
+      const difference = (targetDirection - piece.direction + 4) % 4;
+
+      if (difference === 1) {
+        piece.direction = (piece.direction + 1) % 4;
+        return "Turned right";
+      }
+
+      if (difference === 3) {
+        piece.direction = (piece.direction + 3) % 4;
+        return "Turned left";
+      }
+
+      if (targetDirection === 0 || targetDirection === 3) {
+        piece.direction = (piece.direction + 3) % 4;
+        return "Turned left";
+      }
+
+      piece.direction = (piece.direction + 1) % 4;
+      return "Turned right";
+    }
+
+    function processUserInput(directionName) {
+      if (!state.running || state.finished) return;
+
+      const targetDirection = DIRECTIONS.findIndex(direction => direction.name === directionName);
+      if (targetDirection < 0) return;
+
+      if (state.user.direction !== targetDirection) {
+        const actionLabel = turnOneStep(state.user, targetDirection);
+        completeUserAction(actionLabel);
+        return;
+      }
+
+      const destination = neighbor(state.user, targetDirection);
+      const blockedByPiece = samePosition(destination, state.pig) || samePosition(destination, state.ai);
+
+      if (isExit(destination)) {
+        state.user = { ...state.user, ...destination };
+        chargeAction(`Moved ${directionName}`);
+        state.score += 5;
+        state.pointsAwarded = 5;
+        state.methodOfScoring = "Exited through black block";
+        finishTrial("Exited through black block");
+        return;
+      }
+
+      if (!isInnerPlayable(destination) || blockedByPiece) {
+        return; 
+      }
+
+      state.user = { ...state.user, ...destination };
+      completeUserAction(`Moved ${directionName}`);
+    }
+
+    function chargeAction(actionLabel) {
+      state.score -= 1;
+      state.actionsTaken += 1;
+      state.previousAction = actionLabel;
+    }
+
+    function completeUserAction(actionLabel) {
+      chargeAction(actionLabel);
+      performAIAction();
+
+      if (state.actionsTaken >= MAX_ACTIONS && !state.finished) {
+        state.pointsAwarded = 0;
+        state.methodOfScoring = "No points scored";
+        finishTrial("No points scored");
+      }
+
+      updateDisplay();
+    }
+
+    function buildDistanceMapFromPig() {
+      const distances = new Map();
+      const queue = [{ ...state.pig }];
+      distances.set(positionKey(state.pig), 0);
+
+      while (queue.length > 0) {
+        const current = queue.shift();
+        const currentDistance = distances.get(positionKey(current));
+
+        for (const next of validInnerNeighbors(current, [state.user])) {
+          const key = positionKey(next);
+          if (!distances.has(key)) {
+            distances.set(key, currentDistance + 1);
+            queue.push(next);
+          }
+        }
+      }
+
+      return distances;
+    }
+
+    function directionBetween(from, to) {
+      return DIRECTIONS.findIndex(direction =>
+        from.x + direction.dx === to.x && from.y + direction.dy === to.y
+      );
+    }
+
+    function performAIAction() {
+      const pigDistance = Math.abs(state.ai.x - state.pig.x) + Math.abs(state.ai.y - state.pig.y);
+      if (pigDistance === CELL_SIZE) {
+        state.ai.direction = (state.ai.direction + 3) % 4;
+        return;
+      }
+
+      const distances = buildDistanceMapFromPig();
+      const candidates = validInnerNeighbors(state.ai, [state.user, state.pig])
+        .filter(position => distances.has(positionKey(position)))
+        .sort((a, b) => distances.get(positionKey(a)) - distances.get(positionKey(b)));
+
+      if (candidates.length === 0) {
+        state.ai.direction = (state.ai.direction + 3) % 4;
+        return;
+      }
+
+      const desiredPosition = candidates[0];
+      const desiredDirection = directionBetween(state.ai, desiredPosition);
+
+      if (state.ai.direction !== desiredDirection) {
+        turnOneStep(state.ai, desiredDirection);
+        return;
+      }
+
+      state.ai = { ...state.ai, ...desiredPosition };
+    }
+
+    function attemptPigMove() {
+      if (!state.running || state.finished) return;
+
+      const possibleMoves = shuffled(validInnerNeighbors(state.pig, [state.user, state.ai]));
+
+      if (possibleMoves.length === 0) {
+        state.score += 25;
+        state.pointsAwarded = 25;
+        state.methodOfScoring = "Captured pig";
+        finishTrial("Captured pig");
+        return;
+      }
+
+      state.pig = { ...possibleMoves[0] };
+    }
+
+    function startTrial() {
+      cancelAnimationFrame(animationId);
+      state = createInitialState();
+      state.running = true;
+      state.startedAt = performance.now();
+      previousFrameTime = null;
+      startOverlay.hidden = true;
+      endOverlay.hidden = true;
+      updateDisplay();
+      draw();
+      animationId = requestAnimationFrame(gameLoop);
+      canvas.focus();
+    }
+
+    function finishTrial(title) {
+      if (state.finished) return;
+
+      state.finished = true;
+      state.running = false;
+      endTitle.textContent = title;
+      endSummary.textContent =
+        `Final score: ${state.score}. ` +
+        `Actions used: ${state.actionsTaken}. ` +
+        `Outcome bonus: ${state.pointsAwarded}.`;
+      endOverlay.hidden = false;
+      updateDisplay();
+      draw();
+    }
+
+    function gameLoop(frameTime) {
+      if (!state.running || state.finished) return;
+
+      if (previousFrameTime === null) previousFrameTime = frameTime;
+      const elapsedSinceFrame = Math.min(frameTime - previousFrameTime, 100);
+      previousFrameTime = frameTime;
+
+      const elapsedSeconds = (frameTime - state.startedAt) / 1000;
+      state.secondsRemaining = Math.max(0, TRIAL_SECONDS - elapsedSeconds);
+
+      if (state.secondsRemaining <= 0) {
+        state.pointsAwarded = 0;
+        state.methodOfScoring = "Timed out";
+        finishTrial("Timed out");
+        return;
+      }
+
+      const equivalentFrames = elapsedSinceFrame / (1000 / 60);
+      const pigMoveProbability =
+        1 - Math.pow(1 - PIG_MOVE_CHANCE_PER_60HZ_FRAME, equivalentFrames);
+
+      if (Math.random() < pigMoveProbability) {
+        attemptPigMove();
+      }
+
+      updateDisplay();
+      draw();
+      animationId = requestAnimationFrame(gameLoop);
+    }
+
+    function boardToCanvas(position) {
+      return {
+        x: position.x + 225,
+        y: 225 - position.y
+      };
+    }
+
+    function drawBoard() {
+      const palette = {
+		G: "#75dc81",
+        R: "#d47c7c",
+        B: "#111111"
+      };
+
+      BOARD_COLORS.forEach((row, rowIndex) => {
+        [...row].forEach((cell, columnIndex) => {
+          ctx.fillStyle = palette[cell];
+          ctx.fillRect(columnIndex * CELL_SIZE, rowIndex * CELL_SIZE, CELL_SIZE, CELL_SIZE);
+          ctx.strokeStyle = "#202020";
+          ctx.lineWidth = 1;
+          ctx.strokeRect(columnIndex * CELL_SIZE, rowIndex * CELL_SIZE, CELL_SIZE, CELL_SIZE);
+        });
+      });
+    }
+
+    function drawTriangle(piece, color) {
+      const center = boardToCanvas(piece);
+      ctx.save();
+      ctx.translate(center.x, center.y);
+      ctx.rotate(piece.direction * Math.PI / 2);
+      ctx.beginPath();
+      ctx.moveTo(0, -16);
+      ctx.lineTo(14, 14);
+      ctx.lineTo(-14, 14);
+      ctx.closePath();
+      ctx.fillStyle = color;
+      ctx.strokeStyle = "#111";
+      ctx.lineWidth = 2;
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function drawPig() {
+      const center = boardToCanvas(state.pig);
+      ctx.beginPath();
+      ctx.arc(center.x, center.y, 15, 0, Math.PI * 2);
+      ctx.fillStyle = "#f3a7b9";
+      ctx.strokeStyle = "#111";
+      ctx.lineWidth = 2;
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    function draw() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      drawBoard();
+      drawTriangle(state.user, "#2468d8");
+      drawPig();
+      drawTriangle(state.ai, "#e59a2f");
+    }
+
+    function updateDisplay() {
+      scoreElement.textContent = String(state.score);
+      previousActionElement.textContent = state.previousAction;
+      actionsTakenElement.textContent = String(state.actionsTaken);
+      actionsRemainingElement.textContent = String(Math.max(0, MAX_ACTIONS - state.actionsTaken));
+      timeRemainingElement.textContent = String(Math.ceil(state.secondsRemaining));
+    }
+
+    document.getElementById("startButton").addEventListener("click", startTrial);
+    document.getElementById("restartButton").addEventListener("click", startTrial);
+
+    document.querySelectorAll("[data-direction]").forEach(button => {
+      button.addEventListener("click", () => processUserInput(button.dataset.direction));
+    });
+
+    window.addEventListener("keydown", event => {
+      const keyToDirection = {
+        ArrowUp: "up",
+        ArrowRight: "right",
+        ArrowDown: "down",
+        ArrowLeft: "left"
+      };
+
+      const direction = keyToDirection[event.key];
+      if (direction) {
+        event.preventDefault();
+        processUserInput(direction);
+      }
+    });
+
+    state = createInitialState();
+    updateDisplay();
+    draw();
+  </script>
+</body>
+</html>
